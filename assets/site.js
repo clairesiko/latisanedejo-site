@@ -161,7 +161,7 @@
                 title: 'Votre panier',
                 total: 'Sous-total',
                 empty: 'Votre panier est vide.',
-                notice: 'Livraison en France : 5,50 € · Europe : tarif calculé au paiement\nFrais de livraison et codes promo ajoutés à l’étape du paiement.',
+                notice: 'France : 5,50 € pour un sachet de 50 g, 7,50 € au-delà, offerte dès 50 € · 3 à 5 jours ouvrés\nEurope : 15 € pour un sachet, 25 € au-delà, offerte dès 100 € · 2 à 8 jours ouvrés\nCodes promo à saisir à l’étape du paiement.',
                 button: 'Commander'
               },
               styles: {
@@ -291,6 +291,143 @@
       history.replaceState(null, '', window.location.pathname + window.location.search.replace(/[?&]panier=1(&|$)/, function (m, end) { return end ? m.charAt(0) : ''; }).replace(/\?$/, '') + window.location.hash);
     }
   }
+
+  /* ---------- Rupture de stock : « Victime de son succès » + alerte retour en stock ----------
+     Le stock vient de Shopify (availableForSale). Pour voir l'affichage sans rupture réelle : ajouter ?rupture=1 à l'adresse. */
+  var W3F = '0916cc3c-d545-467c-8a14-0331bb1eb0f2';
+  var simulate = /[?&]rupture=1(&|$)/.test(window.location.search);
+  function stockIds() {
+    var ids = [];
+    document.querySelectorAll('button[data-variant], [data-gid]').forEach(function (el) {
+      var id = el.getAttribute('data-variant') || el.getAttribute('data-gid');
+      if (id && ids.indexOf(id) < 0) ids.push(id);
+    });
+    return ids;
+  }
+  function checkStock() {
+    var ids = stockIds();
+    if (!ids.length) return;
+    if (simulate) { var all = {}; ids.forEach(function (i) { all[i] = true; }); applyStock(all); return; }
+    if (!window.fetch) return;
+    fetch('https://' + SHOP.domain + '/api/2024-10/graphql.json', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Shopify-Storefront-Access-Token': SHOP.storefrontAccessToken },
+      body: JSON.stringify({ query: 'query($ids:[ID!]!){nodes(ids:$ids){... on ProductVariant{id availableForSale}}}', variables: { ids: ids } })
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      var oos = {}, n = 0;
+      ((res && res.data && res.data.nodes) || []).forEach(function (v) { if (v && v.availableForSale === false) { oos[v.id] = true; n++; } });
+      if (n) applyStock(oos);
+    }).catch(function () {});
+  }
+  function applyStock(oos) {
+    /* Boutons d'achat rapide (page Nos tisanes, encart « autre tisane ») */
+    document.querySelectorAll('.tile__buttons').forEach(function (wrap) {
+      var btns = wrap.querySelectorAll('button[data-variant]');
+      if (!btns.length) return;
+      var left = 0;
+      btns.forEach(function (b) {
+        if (!oos[b.getAttribute('data-variant')]) { left++; return; }
+        /* Le bouton du format épuisé reste visible, grisé, avec la mention à côté du format */
+        var fmt = (b.getAttribute('data-label') || '').split(' · ')[1];
+        b.disabled = true;
+        b.classList.add('is-oos');
+        b.textContent = (fmt ? fmt + ' · ' : '') + 'Victime de son succès';
+      });
+      if (left) return;
+      var card = wrap.closest('.tile, .next');
+      var link = card && card.querySelector('.tile__link');
+      if (link) {
+        var a = document.createElement('a');
+        a.className = 'btn btn--oos';
+        a.href = link.getAttribute('href') + '#alerte';
+        a.textContent = 'Me prévenir du retour en stock';
+        wrap.appendChild(a);
+      }
+    });
+    /* Fiche produit */
+    var info = document.querySelector('.product__info');
+    if (!info) return;
+    var radios = info.querySelectorAll('input[name="format"]');
+    var single = info.querySelector('[data-format-default]');
+    radios.forEach(function (r) {
+      if (!oos[r.getAttribute('data-gid')]) return;
+      var lab = r.closest('label');
+      if (lab && !lab.querySelector('.oos-mini')) {
+        var m = document.createElement('small');
+        m.className = 'oos-mini';
+        m.textContent = 'Victime de son succès';
+        lab.classList.add('is-oos');
+        lab.appendChild(m);
+      }
+    });
+    /* Si le format choisi est épuisé, on présélectionne un format disponible */
+    var checked = info.querySelector('input[name="format"]:checked');
+    if (checked && oos[checked.getAttribute('data-gid')]) {
+      for (var i = 0; i < radios.length; i++) {
+        if (!oos[radios[i].getAttribute('data-gid')]) { radios[i].checked = true; radios[i].dispatchEvent(new Event('change', { bubbles: true })); break; }
+      }
+    }
+    function refresh() {
+      var c = info.querySelector('input[name="format"]:checked') || single;
+      var out = !!(c && oos[c.getAttribute('data-gid')]);
+      document.body.classList.toggle('is-oos', out);
+      var box = alertBox(info);
+      box.hidden = !out;
+      if (out) box.setAttribute('data-label', c.getAttribute('data-label') || '');
+    }
+    radios.forEach(function (r) { r.addEventListener('change', refresh); });
+    refresh();
+    if (window.location.hash === '#alerte') {
+      var b = document.getElementById('alerte');
+      if (b && !b.hidden) setTimeout(function () { b.scrollIntoView({ block: 'center' }); }, 100);
+    }
+  }
+  function alertBox(info) {
+    var box = document.getElementById('alerte');
+    if (box) return box;
+    box = document.createElement('div');
+    box.className = 'oos-box';
+    box.id = 'alerte';
+    box.hidden = true;
+    box.innerHTML =
+      '<p class="oos-box__title">Victime de son succès</p>' +
+      '<p>Ce format est en rupture de stock. Laissez-nous votre email, nous vous prévenons dès son retour.</p>' +
+      '<form class="oos-form" novalidate>' +
+      '<label class="visually-hidden" for="alerte-email">Votre adresse email</label>' +
+      '<input id="alerte-email" name="email" type="email" autocomplete="email" placeholder="Votre adresse email" required>' +
+      '<button type="submit" class="btn">Me prévenir du retour en stock</button>' +
+      '</form>' +
+      '<p class="oos-msg" role="status"></p>';
+    var buy = info.querySelector('.buy');
+    buy.parentNode.insertBefore(box, buy.nextSibling);
+    var form = box.querySelector('form');
+    var msg = box.querySelector('.oos-msg');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var input = form.querySelector('input');
+      var email = (input.value || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Merci d’indiquer une adresse email valide.'; input.focus(); return; }
+      var btn = form.querySelector('button');
+      btn.disabled = true;
+      msg.textContent = '';
+      var label = box.getAttribute('data-label') || document.title;
+      fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ access_key: W3F, subject: 'Alerte retour en stock — ' + label, from_name: 'Site La Tisane de Jo',
+          email: email, produit: label, page: window.location.href.split('#')[0], botcheck: false })
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        if (!res || !res.success) throw new Error('envoi');
+        form.hidden = true;
+        msg.textContent = 'C’est noté ! Nous vous écrivons dès son retour.';
+      }).catch(function () {
+        btn.disabled = false;
+        msg.textContent = 'L’envoi n’a pas fonctionné. Merci de réessayer dans un instant.';
+      });
+    });
+    return box;
+  }
+  checkStock();
 
   /* Charge le panier en arrière-plan pour afficher le nombre d'articles */
   function warm() { getCart().catch(function () {}); }

@@ -184,7 +184,8 @@ main{flex:1 0 auto}
 .next .tile__buttons{justify-content:flex-start}
 @media (max-width:699px){
   .product{grid-template-columns:1fr;gap:20px;padding:20px 20px 48px}
-  .product__visual{min-height:0;aspect-ratio:1/1;order:1}
+  /* Carré via padding (et non aspect-ratio) : Safari sur iPhone écrasait le bloc photo à 0 px de haut dans la grille */
+  .product__visual{min-height:0;height:0;padding-top:100%;aspect-ratio:auto;align-self:start;order:1}
   .product__info{display:contents}
   .back{order:0;line-height:44px}
   .product__info>*:not(.back){order:2}
@@ -340,3 +341,22 @@ main{flex:1 0 auto}
 .formats label span{white-space:nowrap}
 /* Lettre de Jo : neutralise la marge ajoutée par EmailOctopus sous le champ */
 .lettre .lettre__form [eo-form-fields-container] .emailoctopus-form-row,.lettre .lettre__form .main-form .mb-2{margin:0!important}
+
+/* Rupture de stock */
+.oos-ribbon{position:absolute;top:16px;left:16px;z-index:5;margin:0;padding:7px 14px;border-radius:999px;background:var(--brown);color:var(--cream);font-family:var(--sans);font-weight:700;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;line-height:1.2;pointer-events:none;box-shadow:0 4px 14px rgba(40,26,20,.2)}
+.next .oos-ribbon{top:12px;left:12px}
+.tile .btn--oos,.next .btn--oos{white-space:normal;text-align:center;line-height:1.2}
+.formats label.is-oos{flex-wrap:wrap;row-gap:2px}
+.formats .oos-mini{flex-basis:100%;font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--brown-light)}
+.oos-box{display:flex;flex-direction:column;gap:12px;margin:6px 0 4px;padding:22px 24px;border-radius:var(--radius);background:var(--cream-2);border:1px solid var(--line)}
+.oos-box[hidden]{display:none}
+.oos-box__title{font-family:var(--title);font-size:30px;line-height:1;color:var(--violet)}
+.oos-form{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.oos-form[hidden]{display:none}
+.oos-form input{flex:1 1 220px;min-width:0;height:52px;padding:0 20px;border:1px solid #C9B9A4;border-radius:999px;background:#fff;color:var(--brown);font-family:var(--sans);font-size:16px}
+.oos-form .btn{flex:0 1 auto;margin:0;white-space:normal;line-height:1.2}
+.oos-msg{font-family:var(--sans);font-weight:600;color:var(--brown)}
+.oos-msg:empty{display:none}
+body.is-oos .product .buy,body.is-oos .buybar{display:none!important}
+.tile__buttons [hidden]{display:none!important}
+.tile__buttons .btn.is-oos{background:rgba(251,246,238,.85);color:var(--brown);cursor:default;opacity:1;white-space:normal;line-height:1.2}
