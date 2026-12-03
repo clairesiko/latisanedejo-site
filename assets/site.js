@@ -294,7 +294,17 @@
 
   /* ---------- Rupture de stock : « Victime de son succès » + alerte retour en stock ----------
      Le stock vient de Shopify (availableForSale). Pour voir l'affichage sans rupture réelle : ajouter ?rupture=1 à l'adresse. */
-  var W3F = '0916cc3c-d545-467c-8a14-0331bb1eb0f2';
+  /* Alerte retour en stock : FormSubmit (même adresse de réception que le formulaire de rétractation).
+     Claire reçoit la demande ; le client reçoit un email de confirmation (_autoresponse). */
+  var FS_ALERTE = 'https://formsubmit.co/ajax/0e60764f822b6f1b80ce68135147a019';
+  function confirmText(label) {
+    return 'Bonjour,\n\n' +
+      'Merci pour votre intérêt pour ' + label + ' ! Ce format est victime de son succès : ' +
+      'nous vous écrirons dès son retour en stock.\n\n' +
+      'À très vite,\n' +
+      'Claire, La Tisane de Jo\n' +
+      'www.latisanedejo.com';
+  }
   var simulate = /[?&]rupture=1(&|$)/.test(window.location.search);
   function stockIds() {
     var ids = [];
@@ -315,7 +325,8 @@
       body: JSON.stringify({ query: 'query($ids:[ID!]!){nodes(ids:$ids){... on ProductVariant{id availableForSale}}}', variables: { ids: ids } })
     }).then(function (r) { return r.json(); }).then(function (res) {
       var oos = {}, n = 0;
-      ((res && res.data && res.data.nodes) || []).forEach(function (v) { if (v && v.availableForSale === false) { oos[v.id] = true; n++; } });
+      ((res && res.data && res.data.nodes) || []).forEach(function (v) { /* Disponible = 0 (le stock engagé par les commandes en cours est déjà déduit par Shopify) */
+        if (v && v.availableForSale === false) { oos[v.id] = true; n++; } });
       if (n) applyStock(oos);
     }).catch(function () {});
   }
@@ -411,13 +422,13 @@
       btn.disabled = true;
       msg.textContent = '';
       var label = box.getAttribute('data-label') || document.title;
-      fetch('https://api.web3forms.com/submit', {
+      fetch(FS_ALERTE, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ access_key: W3F, subject: 'Alerte retour en stock — ' + label, from_name: 'Site La Tisane de Jo',
-          email: email, produit: label, page: window.location.href.split('#')[0], botcheck: false })
+        body: JSON.stringify({ _subject: 'Alerte retour en stock — ' + label, _template: 'table', _honey: '',
+          _autoresponse: confirmText(label), email: email, produit: label, page: window.location.href.split('#')[0] })
       }).then(function (r) { return r.json(); }).then(function (res) {
-        if (!res || !res.success) throw new Error('envoi');
+        if (!res || String(res.success) !== 'true') throw new Error('envoi');
         form.hidden = true;
         msg.textContent = 'C’est noté ! Nous vous écrivons dès son retour.';
       }).catch(function () {
