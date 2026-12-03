@@ -294,17 +294,9 @@
 
   /* ---------- Rupture de stock : « Victime de son succès » + alerte retour en stock ----------
      Le stock vient de Shopify (availableForSale). Pour voir l'affichage sans rupture réelle : ajouter ?rupture=1 à l'adresse. */
-  /* Alerte retour en stock : FormSubmit (même adresse de réception que le formulaire de rétractation).
-     Claire reçoit la demande ; le client reçoit un email de confirmation (_autoresponse). */
-  var FS_ALERTE = 'https://formsubmit.co/ajax/0e60764f822b6f1b80ce68135147a019';
-  function confirmText(label) {
-    return 'Bonjour,\n\n' +
-      'Merci pour votre intérêt pour ' + label + ' ! Ce format est victime de son succès : ' +
-      'nous vous écrirons dès son retour en stock.\n\n' +
-      'À très vite,\n' +
-      'Claire, La Tisane de Jo\n' +
-      'www.latisanedejo.com';
-  }
+  /* Alerte retour en stock : Web3Forms (réponse immédiate, même service que la page Contact).
+     Claire reçoit la demande ; « Répondre » à cet email écrit directement au client. */
+  var W3F = '0916cc3c-d545-467c-8a14-0331bb1eb0f2';
   var simulate = /[?&]rupture=1(&|$)/.test(window.location.search);
   function stockIds() {
     var ids = [];
@@ -384,7 +376,7 @@
       document.body.classList.toggle('is-oos', out);
       var box = alertBox(info);
       box.hidden = !out;
-      if (out) box.setAttribute('data-label', c.getAttribute('data-label') || '');
+      if (out) { box.setAttribute('data-label', c.getAttribute('data-label') || ''); syncAlert(box); }
     }
     radios.forEach(function (r) { r.addEventListener('change', refresh); });
     refresh();
@@ -393,6 +385,12 @@
       if (b && !b.hidden) setTimeout(function () { b.scrollIntoView({ block: 'center' }); }, 100);
     }
   }
+  /* Encadré « Victime de son succès » : formulaire EmailOctopus (le même que la Lettre de Jo).
+     Le champ caché « Produit » (field_4) reçoit le produit et le format : EmailOctopus envoie
+     l'email de confirmation au client (automatisation filtrée sur Produit non vide).
+     En plus, Claire reçoit un email « Alerte retour en stock » via Web3Forms. */
+  var EO_FORM = 'b944c276-eefa-11f1-8d0c-27b9456c84b6';
+  var EO_PRODUIT = 'field_4';
   function alertBox(info) {
     var box = document.getElementById('alerte');
     if (box) return box;
@@ -403,40 +401,60 @@
     box.innerHTML =
       '<p class="oos-box__title">Victime de son succès</p>' +
       '<p>Ce format est en rupture de stock. Laissez-nous votre email, nous vous prévenons dès son retour.</p>' +
-      '<form class="oos-form" novalidate>' +
-      '<label class="visually-hidden" for="alerte-email">Votre adresse email</label>' +
-      '<input id="alerte-email" name="email" type="email" autocomplete="email" placeholder="Votre adresse email" required>' +
-      '<button type="submit" class="btn">Me prévenir du retour en stock</button>' +
-      '</form>' +
-      '<p class="oos-msg" role="status"></p>';
+      '<div class="oos-eo"></div>';
     var buy = info.querySelector('.buy');
     buy.parentNode.insertBefore(box, buy.nextSibling);
-    var form = box.querySelector('form');
-    var msg = box.querySelector('.oos-msg');
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var input = form.querySelector('input');
-      var email = (input.value || '').trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Merci d’indiquer une adresse email valide.'; input.focus(); return; }
-      var btn = form.querySelector('button');
-      btn.disabled = true;
-      msg.textContent = '';
-      var label = box.getAttribute('data-label') || document.title;
-      fetch(FS_ALERTE, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ _subject: 'Alerte retour en stock — ' + label, _template: 'table', _honey: '',
-          _autoresponse: confirmText(label), email: email, produit: label, page: window.location.href.split('#')[0] })
-      }).then(function (r) { return r.json(); }).then(function (res) {
-        if (!res || String(res.success) !== 'true') throw new Error('envoi');
-        form.hidden = true;
-        msg.textContent = 'C’est noté ! Nous vous écrivons dès son retour.';
-      }).catch(function () {
-        btn.disabled = false;
-        msg.textContent = 'L’envoi n’a pas fonctionné. Merci de réessayer dans un instant.';
-      });
-    });
+    var holder = box.querySelector('.oos-eo');
+    var sc = document.createElement('script');
+    sc.async = true;
+    sc.src = 'https://eocampaign1.com/form/' + EO_FORM + '.js';
+    sc.setAttribute('data-form', EO_FORM);
+    holder.appendChild(sc);
+    var lastEmail = '', notified = false, tries = 0;
+    (function wait() {
+      var form = holder.querySelector('form');
+      if (!form) { if (++tries < 60) setTimeout(wait, 250); return; }
+      syncAlert(box);
+      form.addEventListener('submit', function () {
+        syncAlert(box);
+        var em = form.querySelector('input[type="email"]');
+        lastEmail = em ? (em.value || '').trim() : '';
+      }, true);
+      var ok = holder.querySelector('.emailoctopus-success-message');
+      if (ok && window.MutationObserver) {
+        new MutationObserver(function () {
+          if (notified || !(ok.textContent || '').trim() || !lastEmail) return;
+          notified = true;
+          notifyClaire(lastEmail, box.getAttribute('data-label') || document.title);
+        }).observe(ok, { childList: true, characterData: true, subtree: true });
+      }
+    })();
     return box;
+  }
+  /* Met le produit dans le champ caché, et les textes en français */
+  function syncAlert(box) {
+    var holder = box.querySelector('.oos-eo');
+    if (!holder) return;
+    var f = holder.querySelector('[name="' + EO_PRODUIT + '"]');
+    if (f) f.value = box.getAttribute('data-label') || document.title;
+    var em = holder.querySelector('input[type="email"]');
+    if (em) { em.placeholder = 'Votre adresse email'; em.setAttribute('aria-label', 'Votre adresse email'); }
+    var bt = holder.querySelector('input[type="submit"], button[type="submit"]');
+    if (bt) { if (bt.tagName === 'INPUT') bt.value = 'Me prévenir du retour en stock'; else bt.textContent = 'Me prévenir du retour en stock'; }
+    holder.querySelectorAll('a').forEach(function (a) {
+      var h = (a.getAttribute('href') || '').toLowerCase();
+      if (h.indexOf('emailoctopus.com') > -1) a.style.display = 'none';
+    });
+  }
+  /* Email à Claire (Web3Forms) : « Alerte retour en stock — produit » */
+  function notifyClaire(email, label) {
+    if (!window.fetch) return;
+    fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ access_key: W3F, subject: 'Alerte retour en stock — ' + label, from_name: 'Site La Tisane de Jo',
+        email: email, produit: label, page: window.location.href.split('#')[0], botcheck: false })
+    }).catch(function () {});
   }
   checkStock();
 

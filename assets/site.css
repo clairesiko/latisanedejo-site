@@ -360,3 +360,17 @@ main{flex:1 0 auto}
 body.is-oos .product .buy,body.is-oos .buybar{display:none!important}
 .tile__buttons [hidden]{display:none!important}
 .tile__buttons .btn.is-oos{background:rgba(251,246,238,.85);color:var(--brown);cursor:default;opacity:1;white-space:normal;line-height:1.2}
+/* Formulaire EmailOctopus dans l'encadré rupture de stock */
+.oos-eo{min-height:52px}
+.oos-eo .inline-container,.oos-eo .form-container,.oos-eo .emailoctopus-form-wrapper{margin:0!important;padding:0!important;background:transparent!important;max-width:none!important;width:100%!important;border:0!important;box-shadow:none!important}
+.oos-eo form{margin:0!important}
+.oos-eo .main-form{display:flex!important;flex-wrap:wrap;gap:10px!important;align-items:stretch}
+.oos-eo [eo-form-fields-container]{flex:1 1 220px;min-width:0}
+.oos-eo .emailoctopus-form-row{margin:0!important;padding:0!important}
+.oos-eo .emailoctopus-form-row-hidden,.lettre .emailoctopus-form-row-hidden{display:none!important}
+.oos-eo .emailoctopus-form-row-hp{position:absolute!important;left:-9999px!important}
+.oos-eo input[type="email"]{width:100%!important;height:52px!important;padding:0 20px!important;border:1px solid #C9B9A4!important;border-radius:999px!important;background:#fff!important;color:var(--brown)!important;font-family:var(--sans)!important;font-size:16px!important;box-shadow:none!important;margin:0!important}
+.oos-eo input[type="submit"],.oos-eo button[type="submit"]{flex:0 1 auto;width:auto!important;height:auto!important;min-height:52px;padding:10px 24px!important;border:0!important;border-radius:999px!important;background:var(--brown)!important;color:#fff!important;font-family:var(--sans)!important;font-weight:700!important;font-size:13px!important;letter-spacing:1.5px!important;line-height:1.2!important;white-space:normal!important;cursor:pointer;margin:0!important;box-shadow:none!important}
+.oos-eo .emailoctopus-success-message,.oos-eo .emailoctopus-error-message{margin:0;font-family:var(--sans);font-weight:600;color:var(--brown)}
+.oos-eo .emailoctopus-success-message:empty,.oos-eo .emailoctopus-error-message:empty{display:none}
+.oos-eo [eo-block="powered-by"],.oos-eo .mastfoot{display:none!important}
